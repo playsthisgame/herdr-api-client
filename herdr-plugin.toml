@@ -1,0 +1,49 @@
+# herdr-plugin.toml — manifest for herdr-api-client.
+#
+# Opens ichigo (https://github.com/playsthisgame/ichigo), a TUI HTTP client, in a herdr
+# split pane or tab. The pane appears ONLY in response to an explicit action bound to a
+# keybinding — there are no event hooks and nothing is invoked automatically.
+#
+# Unlike most plugins this one ships no binary of its own: ichigo is installed separately
+# and lives on the user's PATH, so there is no [[build]] step and nothing is compiled at
+# install time. scripts/api-client-pane.sh is the whole indirection — it resolves ichigo
+# and, when it is missing, holds the pane open with install instructions instead of
+# flashing and dying.
+#
+# Why the pane inherits its cwd and why that matters: ichigo resolves request configs
+# local-first (`.ichigo/<name>.yaml` in the current directory, then
+# `~/.config/ichigo/<name>.yaml`). A pane opened in the wrong directory silently shows a
+# different collection — or an empty one. `plugin pane open` is deliberately passed no
+# --cwd so the pane inherits the workspace's, which is what makes per-worktree request
+# collections work.
+
+id = "herdr-api-client"
+name = "herdr-api-client"
+version = "0.1.0"
+description = "Open the ichigo TUI HTTP client in a herdr split pane or tab."
+min_herdr_version = "0.7.0"
+platforms = ["linux", "macos"]
+
+# The API client pane. herdr performs the split/tab placement on launch; the [[actions]]
+# below summon it via `plugin pane open --placement split|tab`, so one entrypoint serves
+# both keybindings.
+[[panes]]
+id = "api-client"
+title = "API Client"
+placement = "split"
+command = ["bash", "./scripts/api-client-pane.sh"]
+
+# The actions a keybinding fires. Bind them in ~/.config/herdr/config.toml as
+# `herdr-api-client.open` and `herdr-api-client.open-tab` — see the README. The ids are
+# part of the plugin's public surface: renaming one breaks every user's config.
+[[actions]]
+id = "open"
+title = "Open API client"
+description = "Open the ichigo HTTP client in a split pane beside the current work."
+command = ["bash", "scripts/open.sh"]
+
+[[actions]]
+id = "open-tab"
+title = "Open API client (tab)"
+description = "Open the ichigo HTTP client in its own tab."
+command = ["bash", "scripts/open-tab.sh"]
