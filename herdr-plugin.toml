@@ -4,21 +4,10 @@
 # split pane or tab. The pane appears ONLY in response to an explicit action bound to a
 # keybinding — there are no event hooks and nothing is invoked automatically.
 #
-# Unlike most plugins this one ships no binary of its own: ichigo is installed separately
-# and lives on the user's PATH, so there is no [[build]] step and nothing is compiled at
-# install time.
-#
-# Why the pane command is inline and cwd-independent (verified against herdr 0.8.0):
-# ichigo resolves request configs local-first (`.ichigo/<name>.yaml` in the current
-# directory, then `~/.config/ichigo/`), so the pane MUST open in the user's project, and
-# `plugin pane open` defaults a pane's cwd to the plugin root rather than inheriting the
-# workspace's. The launcher scripts therefore pass an explicit `--cwd`. That in turn rules
-# out naming a script here the way most plugins do: herdr resolves a relative pane command
-# against the pane's cwd, so `./scripts/foo.sh` + `--cwd <user project>` is an instant
-# `No such file or directory` and a pane that dies before it draws. A bare `ichigo` would
-# be cwd-independent too, but then a missing ichigo is an unexplained flash; the guard
-# below keeps the message on screen, which matters because the pane inherits the PATH of
-# the shell that started herdr's *server* (a cargo/brew bin dir is easy to miss there).
+# ichigo is NOT bundled: it is a general-purpose CLI with its own release cycle that users
+# already run from a shell, so a vendored second copy would drift in version against the
+# one on their PATH while both read and write the same `.ichigo/*.yaml` files. The [[build]]
+# step below only checks for it. See the README for the reasoning in full.
 id = "herdr-api-client"
 name = "herdr-api-client"
 version = "0.1.0"
@@ -26,6 +15,17 @@ description = "Open the ichigo TUI HTTP client in a herdr split pane or tab."
 min_herdr_version = "0.7.0"
 platforms = ["linux", "macos"]
 
+# Install-time check, not an install. Reports whether ichigo is present so the user hears
+# about a missing client when they add the plugin rather than at their first keypress; it
+# always exits 0, so a missing client never fails the install.
+[[build]]
+command = ["bash", "scripts/check-ichigo.sh"]
+
+# The pane. Note the command is reached through "$HERDR_PLUGIN_ROOT" and not as a relative
+# path: herdr resolves a relative pane command against the pane's CWD, and the launchers
+# below deliberately set that cwd to the user's project (see scripts/lib.sh), so
+# `./scripts/...` would resolve against the project and fail. HERDR_PLUGIN_ROOT is exported
+# into the pane environment — verified on herdr 0.8.0.
 [[panes]]
 id = "api-client"
 title = "API Client"
@@ -33,7 +33,7 @@ placement = "split"
 command = [
   "bash",
   "-c",
-  '''command -v ichigo >/dev/null 2>&1 || { printf '\nherdr-api-client: `ichigo` was not found on PATH.\n\nThis plugin opens ichigo; it does not bundle it. Install it with:\n\n  brew install playsthisgame/tap/ichigo\n  cargo install ichigo\n\nIf it is already installed, check that its bin directory is on the PATH of\nthe shell herdr'"'"'s server was started from — this pane inherits that PATH,\nnot your interactive shell'"'"'s.\n\nPress any key to close.\n'; read -r -n 1 -s || sleep 30; exit 127; }; exec ichigo''',
+  'exec bash "${HERDR_PLUGIN_ROOT:?herdr-api-client: HERDR_PLUGIN_ROOT is unset}/scripts/api-client-pane.sh"',
 ]
 
 # The actions a keybinding fires. Bind them in ~/.config/herdr/config.toml as
