@@ -6,17 +6,19 @@
 #
 # Unlike most plugins this one ships no binary of its own: ichigo is installed separately
 # and lives on the user's PATH, so there is no [[build]] step and nothing is compiled at
-# install time. scripts/api-client-pane.sh is the whole indirection — it resolves ichigo
-# and, when it is missing, holds the pane open with install instructions instead of
-# flashing and dying.
+# install time.
 #
-# Why the pane inherits its cwd and why that matters: ichigo resolves request configs
-# local-first (`.ichigo/<name>.yaml` in the current directory, then
-# `~/.config/ichigo/<name>.yaml`). A pane opened in the wrong directory silently shows a
-# different collection — or an empty one. `plugin pane open` is deliberately passed no
-# --cwd so the pane inherits the workspace's, which is what makes per-worktree request
-# collections work.
-
+# Why the pane command is inline and cwd-independent (verified against herdr 0.8.0):
+# ichigo resolves request configs local-first (`.ichigo/<name>.yaml` in the current
+# directory, then `~/.config/ichigo/`), so the pane MUST open in the user's project, and
+# `plugin pane open` defaults a pane's cwd to the plugin root rather than inheriting the
+# workspace's. The launcher scripts therefore pass an explicit `--cwd`. That in turn rules
+# out naming a script here the way most plugins do: herdr resolves a relative pane command
+# against the pane's cwd, so `./scripts/foo.sh` + `--cwd <user project>` is an instant
+# `No such file or directory` and a pane that dies before it draws. A bare `ichigo` would
+# be cwd-independent too, but then a missing ichigo is an unexplained flash; the guard
+# below keeps the message on screen, which matters because the pane inherits the PATH of
+# the shell that started herdr's *server* (a cargo/brew bin dir is easy to miss there).
 id = "herdr-api-client"
 name = "herdr-api-client"
 version = "0.1.0"
@@ -24,14 +26,15 @@ description = "Open the ichigo TUI HTTP client in a herdr split pane or tab."
 min_herdr_version = "0.7.0"
 platforms = ["linux", "macos"]
 
-# The API client pane. herdr performs the split/tab placement on launch; the [[actions]]
-# below summon it via `plugin pane open --placement split|tab`, so one entrypoint serves
-# both keybindings.
 [[panes]]
 id = "api-client"
 title = "API Client"
 placement = "split"
-command = ["bash", "./scripts/api-client-pane.sh"]
+command = [
+  "bash",
+  "-c",
+  '''command -v ichigo >/dev/null 2>&1 || { printf '\nherdr-api-client: `ichigo` was not found on PATH.\n\nThis plugin opens ichigo; it does not bundle it. Install it with:\n\n  brew install playsthisgame/tap/ichigo\n  cargo install ichigo\n\nIf it is already installed, check that its bin directory is on the PATH of\nthe shell herdr'"'"'s server was started from — this pane inherits that PATH,\nnot your interactive shell'"'"'s.\n\nPress any key to close.\n'; read -r -n 1 -s || sleep 30; exit 127; }; exec ichigo''',
+]
 
 # The actions a keybinding fires. Bind them in ~/.config/herdr/config.toml as
 # `herdr-api-client.open` and `herdr-api-client.open-tab` — see the README. The ids are

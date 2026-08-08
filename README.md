@@ -63,25 +63,35 @@ Launch-or-focus toggling is not implemented yet — see below.
 ## How it works
 
 There is no compiled component and no `[[build]]` step. The manifest declares one
-`[[panes]]` entrypoint whose command is `scripts/api-client-pane.sh` (which resolves
-`ichigo` on `PATH` and execs it), plus two `[[actions]]` whose launcher scripts call
-`herdr plugin pane open` with `--placement split` and `--placement tab` respectively.
-That is the entire plugin.
+`[[panes]]` entrypoint that runs `ichigo`, plus two `[[actions]]` whose launcher scripts
+call `herdr plugin pane open` with `--placement split` and `--placement tab` respectively.
+The launchers reach herdr through `$HERDR_BIN_PATH`, which herdr injects into every
+action's environment. That is the entire plugin.
 
-The launchers reach herdr through `$HERDR_BIN_PATH`, which herdr injects into every action's
-environment. No `--cwd` is passed anywhere, deliberately: the pane inherits the workspace's
-directory, and that inheritance is what makes per-project request collections work.
+Two details are load-bearing, both verified against herdr 0.8.0:
 
-If `ichigo` is missing, the pane opens and prints install instructions rather than closing
-instantly. A common cause of "installed but not found" is PATH: a plugin pane inherits the
-environment of the shell that started herdr's server, not your interactive shell.
+**The launchers pass an explicit `--cwd`.** `herdr plugin pane open` defaults a pane's cwd
+to the *plugin root*, not the workspace. Left at the default, ichigo opens against this
+plugin's own directory, finds no `.ichigo/`, and lists only your global requests — the
+project's are silently absent. The launchers read `focused_pane_cwd` (falling back to
+`workspace_cwd`) out of `HERDR_PLUGIN_CONTEXT_JSON` and pass it through.
+
+**The pane command is inline rather than a script path.** herdr resolves a relative pane
+command against the pane's cwd, so `./scripts/foo.sh` combined with the `--cwd` above is an
+immediate `No such file or directory` and a pane that dies before it draws. The command is
+therefore self-contained: a `command -v ichigo` guard, then `exec ichigo`. The guard is
+what keeps a missing ichigo on screen as install instructions instead of an unexplained
+flash — worth having, because the pane inherits the PATH of the shell that started herdr's
+*server*, not your interactive shell, and a `~/.cargo/bin` that is on one but not the other
+is an easy trap.
 
 ## Not yet implemented
 
-**Launch-or-focus toggling.** Today each keypress opens another pane. Making the key
-focus an existing API client pane (and close it when it is already focused) means reading
-`herdr pane list` and identifying this plugin's panes in the JSON — worth doing, but it
-needs `jq` or an equivalent in the launcher.
+**Launch-or-focus toggling.** Today each keypress opens another pane. Making the key focus
+an existing API client pane — and close it when it is already focused — means reading
+`herdr pane list` and picking out this plugin's panes (they carry `"label": "API Client"`).
+herdr 0.8.0 has `herdr plugin pane focus` and `close`, so the herdr side is a one-liner;
+the missing piece is JSON parsing in the launcher without taking a `jq` dependency.
 
 ## License
 
