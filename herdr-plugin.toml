@@ -11,7 +11,7 @@
 id = "herdr-api-client"
 name = "herdr-api-client"
 version = "0.1.0"
-description = "Open the ichigo TUI HTTP client in a herdr split pane or tab."
+description = "HTTP/REST API client in a split pane or tab: browse, run and test requests without leaving herdr."
 min_herdr_version = "0.7.0"
 platforms = ["linux", "macos"]
 
