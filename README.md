@@ -9,6 +9,10 @@ stores named request configs as YAML, either per-project in `.ichigo/` or global
 workspace's working directory and picks up *that* project's (or that worktree's) requests
 automatically.
 
+## Demo
+
+https://github.com/user-attachments/assets/9fdc2014-5304-4c04-b4ca-e6c167e881f8
+
 ## Requirements
 
 - herdr 0.7.0+
